@@ -1,4 +1,4 @@
-# Jairus
+# Jairus Workspace
 
 A multi-repo workspace for building AI-powered applications. Four independent repositories, one coordination layer.
 
