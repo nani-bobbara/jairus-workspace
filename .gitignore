@@ -1,0 +1,46 @@
+# Workspace coordination only—no product code, so we ignore child repo folders
+# (each repo has its own .git and .gitignore)
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*~.nib
+
+# Node.js
+node_modules/
+npm-debug.log*
+npm-err.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+
+# Local workspace configuration
+workspace.local.json
+
+# Git
+.git/
+
+# Child repositories (each has independent .git and release cycle)
+jairus-packages/
+jairus-starter/
+jairus-plugin/
+jairus-sandbox/
+remote-repo/
+
+# Claude Code
+.claude/
