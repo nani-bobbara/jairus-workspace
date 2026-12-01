@@ -1,0 +1,25 @@
+# Local private registry for @jairus/* during development: Verdaccio on 127.0.0.1:4873. Releases use a
+# hosted private registry; only the `@jairus:registry` URL changes for products. Started by
+# scripts/registry.sh; storage is local and gitignored.
+storage: ./storage
+auth:
+  htpasswd:
+    file: ./htpasswd
+    max_users: -1
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+packages:
+  # The platform core: served and published locally only, never proxied to npmjs.
+  "@jairus/*":
+    access: $all
+    publish: $all
+    unpublish: $all
+  # Everything else comes from npmjs through this registry's cache.
+  "**":
+    access: $all
+    proxy: npmjs
+server:
+  keepAliveTimeout: 60
+listen: 127.0.0.1:4873
+log: { type: stdout, format: pretty, level: warn }
