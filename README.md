@@ -1,8 +1,8 @@
 # Jairus workspace
 
 **Start here.** Jairus is a platform for building multi-tenant micro-SaaS products: a closed,
-versioned core (`@jairus/*`), a template that products are created from, a Claude Code plugin that
-drives the work, and a sandbox to see and try it. Each part is its own git repository; this
+versioned core (`@jairus/*`), a template that products are created from, a plugin for any AI coding
+tool that drives the work, and a sandbox to see and try it. Each part is its own git repository; this
 workspace checks them out side by side and holds what connects them.
 
 This README tells you what each repository is and where to start. It is also the platform roadmap:
@@ -19,12 +19,12 @@ jairus-workspace/                  this repository: coordination only
 │   └── registry.sh                run the local @jairus registry (Verdaccio) on 127.0.0.1:4873
 ├── registry/config.yaml           the local registry's configuration (its storage is git-ignored)
 ├── make-clean-zips.ps1            zip each repository's non-ignored files, this workspace's included (jairus-workspace.NNN.zip)
-├── mocks/                         jairus-portals-wireframes.html: the portal and admin wireframes (a standalone page)
 │
 ├── jairus-packages/               own repo · the @jairus/* core, published to the registry
-│   ├── packages/                  22 packages: domain, application, guards, branding, plugin-kit,
+│   ├── packages/                  24 packages: domain, application, guards, branding, plugin-kit,
 │   │                              ui, config, tooling, testing, infra-kit, one per provider,
-│   │                              app-runtime (the apps' composition roots) and cli (the operations commands)
+│   │                              app-runtime (the apps' composition roots), portal-pages and
+│   │                              admin-pages (the screens' behaviour) and cli (the operations commands)
 │   ├── scripts/                   publish-local.mjs (pnpm registry:publish)
 │   └── .changeset/                release notes; every @jairus/* package shares one version
 │
@@ -34,10 +34,10 @@ jairus-workspace/                  this repository: coordination only
 │   ├── plugins/                   @product/plugin-<id>: the product's business domains
 │   └── neon.ts                    Neon services as code
 │
-├── jairus-plugin/                 own repo · the Claude Code plugin (/jairus:* commands)
-│   ├── skills/ agents/            the commands and their subagents
+├── jairus-plugin/                 own repo · the control plane for any AI coding tool (npm package `jairus`)
+│   ├── skills/ agents/            the commands (/jairus:* in Claude Code) and their subagents
 │   ├── rules/ templates/          the contracts and the files the commands write
-│   └── bin/                       deterministic tools: doctor, copy-starter, backlog, state…
+│   └── bin/                       deterministic tools: doctor, copy-starter, backlog, state, dashboard, env-defer…
 │
 └── jairus-sandbox/                own repo · see and try the platform; never imported elsewhere
     ├── showcase/                  the design system and every screen as clickable mocks
@@ -55,8 +55,9 @@ jairus-packages ──publish @jairus/*──▶ registry ──▶ jairus-start
 
 The `@jairus/*` packages every product runs on, in a hexagonal (ports and adapters) design: business
 rules in `domain` and `application`, edge policy in `guards`, the design system in `ui`, the env schema in
-`config`, development tooling in `tooling` and `testing`, and one package per vendor (Neon Postgres and Auth, Stripe, Resend, Sentry,
-OpenTelemetry). Products never edit it; they install it at one pinned version and extend it through
+`config`, development tooling in `tooling` and `testing`, one package per vendor (Neon Postgres and Auth, Stripe, Resend, Sentry,
+OpenTelemetry, Upstash), and the composition the apps build on (`app-runtime`, `portal-pages`,
+`admin-pages`, `cli`). Products never edit it; they install it at one pinned version and extend it through
 configuration, ports, props, slots and plugins.
 **Work here when** you change a business rule, a use case, a component or a provider.
 **Read first:** its `README.md`, then the README of the package you change.
@@ -69,11 +70,14 @@ and `plugins/`. A new product is a copy of it.
 **Work here when** you change how the apps are wired, a page, the CLI, or the template's defaults.
 **Read first:** its `README.md` (section 12, *Making a change*), then the README of the folder you change.
 
-### jairus-plugin: the Claude Code control plane
+### jairus-plugin: the control plane
 
-A Claude Code plugin that takes a product intent to a verified product: `/jairus:init` interviews
-you and writes the intent, `/jairus:board` plans the backlog, `/jairus:ship` runs each card (the
-first one copies the starter and proves it builds). Every step stops at a human approval gate.
+A plugin for any AI coding tool (a Claude Code plugin, or `npx jairus init` for the others) that takes
+a product intent to a running product: `/jairus:doctor` checks the machine, `/jairus:init`
+interviews you and writes the intent, `/jairus:board` plans the backlog, `/jairus:ship` runs each card
+(the first copies the starter and proves it builds; the environment card sets up Neon and the env
+files), and `/jairus:dashboard` is the status page to start from. Every step stops at a human
+approval gate. This build covers the Start phase; the build and release commands are planned.
 **Work here when** you change a command, a rule the agents follow, or a tool in `bin/`.
 **Read first:** its `README.md` (*Maintaining this repo*).
 
@@ -104,12 +108,19 @@ Needs Node (the version in jairus-packages' and jairus-starter's `.nvmrc`), pnpm
 ./scripts/status.sh          # branch, changes and sync state of each (--pull to fast-forward clean ones)
 
 ./scripts/registry.sh        # the local @jairus registry on 127.0.0.1:4873; keep it running
-cd jairus-packages && pnpm install && pnpm registry:publish   # build and publish the core to it
-cd ../jairus-starter && pnpm install && pnpm gate              # the template, against the published core
+cd jairus-packages && pnpm install && pnpm registry:publish   # build and publish the core; prints the snapshot
+cd ../jairus-starter
+node ../jairus-packages/packages/tooling/bin/jairus.mjs use <snapshot>   # onto what this registry holds
+pnpm install && pnpm gate    # the template, against the published core
 ```
 
-Repository URLs resolve from `JAIRUS_<REPO>` environment variables, then a local
-`workspace.local.json`, then this repository's GitHub owner.
+A new registry holds only what was published to it, so move the starter to the printed snapshot
+before its first install (`jairus use` runs from the core's checkout here; afterwards it is
+`pnpm exec jairus use`).
+
+Repository URLs resolve from `JAIRUS_<REPO>` environment variables (the repository name in
+capitals, `-` as `_`: `JAIRUS_JAIRUS_PACKAGES`), then a local `workspace.local.json`, then this
+repository's GitHub owner. The script exits non-zero when a repository could not be cloned or has no URL.
 
 ## Rules
 
@@ -169,7 +180,7 @@ The rest of the model:
   - `app_user` for requests, under RLS;
   - `app_admin` for admin privileged ports, bypassing RLS in `app` only, with no access to `neon_auth`;
   - `neondb_owner` for `apps/cli` only.
-- Accepted trade-offs: a pre-1.0 SDK (pinned, behind ports), brief per-account lockouts, AWS regions only.
+- Accepted trade-offs: a pre-1.0 SDK (pinned, behind ports; the older `better-auth` it pins is lifted by `pnpm.overrides`), brief per-account lockouts, AWS regions only.
 
 **Upgradeable core.** Products depend on the core and never modify it.
 - Every `@jairus/*` package shares one version, following semantic versioning; a product records its version in `jairus.json`.
@@ -208,15 +219,21 @@ same contract.
 - A vendor gets its own provider package behind a port.
 - The apps compose plugins.
 
-**Releases.** Releasing the core and bumping product versions is a `jairus-plugin` skill with
-approval gates; the repositories hold no release automation.
+**Releases.** Releasing the core and bumping product versions will be `jairus-plugin` commands with
+approval gates (planned, P4); the repositories hold no release automation.
 
 **Registry.** Development uses a local Verdaccio registry:
-1. `scripts/registry.sh` in the workspace;
-2. `pnpm registry:publish` in jairus-packages, which replaces the local copy of the current version;
-3. `pnpm install` in the starter.
+1. `scripts/registry.sh` in the workspace (stop it when done; it holds the snapshots in `registry/storage/`);
+2. `pnpm registry:publish` in jairus-packages, which publishes a new snapshot (`<version>-dev.<UTC timestamp>`, tag `dev`) and never replaces one;
+3. `pnpm exec jairus use <snapshot> && pnpm install` in the starter or a product.
 
-Releases use a hosted private registry; only the `@jairus:registry` URL in a product's `.npmrc` changes.
+Releases will use a hosted private registry; only `JAIRUS_REGISTRY_URL` (read by a product's `.npmrc`) changes.
+
+**Dependency overrides.** `pnpm.overrides` never travel with packages, so jairus-packages and
+jairus-starter (and every product) carry the same list in their root `package.json`: one React;
+`better-auth`, `zod` and `@better-fetch/fetch`, lifted past the versions with security advisories
+that `@neondatabase/auth` still pins; and, in products, `happy-dom` (a test peer). Drop them once
+`@neondatabase/auth` requires fixed versions.
 
 **Design specification.** The showcase page (`index.html`: Portal, Admin and Components views, with
 Spec notes) is the specification the apps' screens are built against. Their browser suite checks every screen at
@@ -228,14 +245,14 @@ phone, tablet and desktop size, including real colour contrast.
 
 | Area | State |
 |---|---|
-| **Core packages** | All 20 implemented and unit-tested above the 90% gate, each building a publishable `dist/`. The extension model, feature switches, conformance suites, vendor-neutral domain and audited use cases are in place. |
+| **Core packages** | All 24 implemented and unit-tested above the 90% gate, each building a publishable `dist/` with an API report. The extension model, feature switches, conformance suites, vendor-neutral domain and audited use cases are in place, and so is the composition the apps build on (`app-runtime`, `portal-pages`, `admin-pages`, `cli`). |
 | **`apps/cli`** | Every database and provisioning command (`db:migrate`, `db:provision`, `db:seed`, `db:verify-rls`, `db:setup`, `auth:setup`, `env:setup`): idempotent, with refusals for unsafe targets. The database CI workflow runs them on a throwaway Neon branch. |
-| **`apps/portal`** | Wiring in place: composition root, instrumentation, proxy, guards, plugin binding, with tests. Screens not built. |
-| **`apps/admin`** | Route groups and a placeholder composition root. |
-| **Product zone** | `branding/` with sample values; `plugins/` empty. |
-| **Showcase** | The design system and every portal and admin screen, with 72 browser checks. |
+| **`apps/portal`** | Every member screen (sign-in to profile, members, billing, settings, the notifications inbox, plugin pages) over `@jairus/app-runtime` and `@jairus/portal-pages`, built only from `@jairus/ui`; the auth, billing, plugin and organization routes. |
+| **`apps/admin`** | Every console screen (overview, staff, roles, permissions, features, subscribers, audit, system setup, profile, plugin pages) over `@jairus/admin-pages`; the cron routes for billing, maintenance and plugins. |
+| **Product zone** | `branding/` with the Jairus sample values; `plugins/` holds the plugin list and no plugin. |
+| **Showcase** | The design system and every portal and admin screen, with browser checks at phone, tablet and desktop size. |
 | **Registry and tooling** | A local Verdaccio registry with development snapshots; the starter installs the published core, moves between versions with `jairus use` and runs `jairus check` first in its gate; each repository has its own gate; jairus-packages also checks its packed packages as a product receives them. |
-| **`jairus-plugin`** | Start commands `doctor`, `init`, `board`, `ship`, `help`, script-tested. Build and release commands drafted. |
+| **`jairus-plugin`** | Start commands `doctor`, `init`, `board`, `ship`, `help`, `dashboard`, script-tested; the status page is the developer's starting point. Build and release commands are planned (section 3). |
 
 ---
 
@@ -245,7 +262,7 @@ The goal: the core owns everything generic (behaviour, components and tokens), s
 `branding/`, its plugins and its own screens composed from `@jairus/ui`, and a core upgrade is a
 version bump that brings component improvements without breaking the product's layout or branding. Work runs in one order: **jairus-packages**
 (phases P0 to P3), then **jairus-sandbox/showcase** (S), then **jairus-starter** (T), then the
-release (P4). Until T, the starter takes only what keeps it installing and passing its gate, and
+core SaaS capabilities once the live check passes (C), then the release (P4). Until T, the starter takes only what keeps it installing and passing its gate, and
 moves to each new core version as a phase lands.
 
 Item IDs: `P<phase>-<n>` for roadmap items; `<folder>-<4 hex>` for a README's Deferred row, kept
@@ -260,6 +277,7 @@ of what each phase delivered.
 | UI/UX ownership | The product owns its layouts, screens, navigation and flow; the starter ships the default ones (the showcase's Portal and Admin views) as product code. The core owns behaviour (`@jairus/portal-pages`, `@jairus/admin-pages`: loaders, actions, schemas, guards) and `@jairus/ui` (components, shell, page sections, tokens): P3-9, P3-10, T-1 |
 | UI contract | Product code uses only `@jairus/ui` components and tokens, customised through their public surface (tokens, variants, sizes, slots, composition, layout-only `className` on a component's outer element); never another UI library, raw colours, selectors into a component's internals or a copied component. `@jairus/ui` keeps that surface under strict semver with deprecation before removal; what it cannot express is an extension request: P3-11 |
 | Core migrations | One initial migration (`0000_init.sql`) until the first release to products: a schema change is folded into it (`pnpm db:init`, which `pnpm test` checks against the schema), and a database migrated by an older file is refused. From that release on it is frozen and changes are new migrations, expand then contract |
+| Fixed stack | Next.js and Neon: the database, auth, file storage, AI gateway and realtime are Neon, one provider each (named for Neon, with Neon's env names, declared in the starter's `neon.ts`), with no alternatives. Billing, email, error reporting, telemetry and the shared cache and rate limits are replaceable: a default provider behind a port, swapped through the composition root. Every capability still has a port, so the core is tested against fakes: C |
 | Durable side effects | A Postgres transactional outbox drained by a scheduled worker, behind `JobsPort`, swappable for a queue service later: P2 |
 | Shared rate-limit store and cache | Upstash Redis behind `RateLimitPort` and a `CachePort`: P2 |
 | Versioning | One shared version for every `@jairus/*` package, guarded by API reports: P1 |
@@ -332,7 +350,7 @@ fakes and the static checks; they become Done when that run passes (P4-4).
 | P3-8 | Plugin test harness and conformance, with a fixture plugin exercising every contribution point | | Done: `pluginHarness` and `pluginConformance` in `@jairus/plugin-kit`, over the fakes of `@jairus/testing`, proven on a fixture plugin that uses every contribution point (pages and slot panels included) |
 | P3-11 | Before P3-9 and P3-10, so the default screens are built under it. The UI contract, as lint in `productBoundaries()` and `appBoundaries()`: product UI imports only `@jairus/ui` (other component, primitive and icon libraries banned); no selectors into a component's internals (`[&_…]`, `[&>…]`, `data-slot` in product code or CSS); no copied `@jairus/ui` components. The member-space button rule becomes a product option. `@jairus/ui`'s public surface (props, variants, sizes, slots, token names) in its API report, removals only after a deprecation release, a changelog entry for every visual change, and showcase coverage of every public variant and slot | | Done: `ui-contract.mjs` in `@jairus/tooling`: `uiLibraryBan` and `UI_INTERNALS_RULES` in `appBoundaries` and `productBoundaries`, `jairus check` 4 on product CSS; `appBoundaries({ iconOnlySecondaryActions: false })`; `@jairus/ui`'s API report lists its design tokens, theme attributes, custom variants and utilities; the showcase's `surface.pw.ts` fails when an exported component or a `variant` or `size` value is not shown. The starter passes its gate on it |
 | P3-9 | `@jairus/portal-pages`: the behaviour behind every portal screen, with no layout of its own (loaders and read ports, server actions, form schemas, permission checks for auth, onboarding, dashboard, members, billing, settings, profile); auth and webhook route handlers; security headers; email verification; `renameOrganization`; plugin page and slot contributions as data the product's shell renders | `portal-1592`, `portal-a45b`, `portal-bce1`, `application-960c`, `auth-neon-7885`, `ui-9388`, `ui-7ded`, `ui-e4e4`, `ui-102a`, `plugin-kit-8fb0`, `plugins-e40f` (page and slot contributions) | Done: `@jairus/portal-pages` (`createPortalPages`): every portal screen's behaviour with no layout of its own: the workspace shell, dashboard, members, billing, settings, the deleted organization, the invitation link, profile, new organization, sign-in, sign-up, email verification (`AuthPort.verifyEmail`, `VerifyEmailForm`) and plugin pages; their actions (behind the guards' limits, pre-checks and admission) and client-safe schemas; the auth, webhook (verified in `@jairus/app-runtime`), plugin, export and organization-switch routes; `securityHeaders`. `renameOrganization` (owner, an existing RLS policy). Plugin page and slot contributions in `@jairus/plugin-kit`, drawn with `@jairus/ui` (now allowed in plugins). The UI contract refuses inline styles, one-off class values and product CSS rules. The starter's portal binds it all; its screens are T-1 |
-| P3-10 | `@jairus/admin-pages`: the behaviour behind every admin screen and the Features page, with no layout of its own; admin read ports, resending a set-password link, first-admin email verification, the https check on the set-password URL, the environment marker | `admin-1592`, `admin-7d89`, `admin-89c2`, `application-016e`, `application-b254`, `ui-4c34` | Done: `@jairus/admin-pages` (`createAdminPages`): the console's shell (the staff member, the screens and plugin items their permissions open, the environment, production warning-toned through `WorkspaceSwitcher`'s `tone`) and every screen's data behind its permission, denied without it (overview, subscribers, one subscriber through the audited `viewSubscriber`, staff with `staff.list()`, roles, permissions, features, audit, system with `systemStatus()`, profile); its writes through their use cases (sign-in and password, staff with `resendStaffPasswordLink`, suspension, roles, permissions, plan overrides, switches) and client-safe schemas; a set-password link only to an https page (`requireSecureLink`); the auth and cron routes behind the scheduler's bearer; plugin pages and panels in the console (`pages.admin`, `slots.admin`). The starter's admin binds it all, with maintenance and reconciliation scheduled daily; its screens are T-1. The first admin's email verification waits for an unverified first admin (`admin-pages-91ac`) |
+| P3-10 | `@jairus/admin-pages`: the behaviour behind every admin screen and the Features page, with no layout of its own; admin read ports, resending a set-password link, first-admin email verification, the https check on the set-password URL, the environment marker | `admin-1592`, `admin-7d89`, `admin-89c2`, `application-016e`, `application-b254`, `ui-4c34` | Done: `@jairus/admin-pages` (`createAdminPages`): the console's shell (the staff member, the screens and plugin items their permissions open, the environment, production warning-toned through `WorkspaceSwitcher`'s `tone`) and every screen's data behind its permission, denied without it (overview, subscribers, one subscriber through the audited `viewSubscriber`, staff with `staff.list()`, roles, permissions, features, audit, system with `systemStatus()`, profile); its writes through their use cases (sign-in and password, staff with `resendStaffPasswordLink`, suspension, roles, permissions, plan overrides, switches) and client-safe schemas; a set-password link only to an https page (`requireSecureLink`); the auth and cron routes behind the scheduler's bearer; plugin pages and panels in the console (`pages.admin`, `slots.admin`). The starter's admin binds it all, with maintenance and reconciliation scheduled daily; its screens are T-1. The console's email-verification screen is T-7 |
 
 ### S · Showcase (jairus-sandbox)
 
@@ -349,10 +367,38 @@ The showcase previews `@jairus/ui` and holds the Portal and Admin mock-ups, with
 | ID | Item | Refs | Status |
 |---|---|---|---|
 | T-1 | The apps run on `@jairus/app-runtime`, `@jairus/portal-pages`, `@jairus/admin-pages` and `@jairus/cli`; the hand-written wiring, CLI and edge files go; the default layouts and screens ship as product code built only from `@jairus/ui`, under the UI contract (P3-11): the showcase's Portal and Admin views ported as they are, a bootstrap a product team replaces from its own wireframes | | Done: the apps run on `@jairus/app-runtime` (the hand-written wiring, auth, observability and redirect files are gone); the CLI runs on `@jairus/cli` (its commands, dispatcher and composition are gone). The portal's screens are built on `@jairus/portal-pages`: sign-in, sign-up, email verification, password reset, the invitation link, a new organization, the deleted organization, and the member space (the shell with the brand, organization switcher and plugin nav; dashboard, members, billing, settings, profile; plugin pages and panels). The console's screens are built on `@jairus/admin-pages`: sign-in and passwords, and the console (the shell with the environment marker and the permission-filtered nav; overview, subscribers and one subscriber, staff, roles, permissions, features, audit log, system setup, profile; plugin pages and panels; access denied without a screen's permission). Not yet in the screens, for want of a read or action in the core: a member's own password change, search and filters on the members and subscribers lists, a member's suspension state on the subscriber page, staff name changes, and the command menu (`ui-102a`). Not yet proven against a live database |
-| T-2 | The create-next-app leftovers: favicons and the apps' `tsconfig.json` | | Open |
-| T-3 | Tests: portal branch coverage back to the 90% gate; every `brand.logo` path exists; branding's palette ids equal `@jairus/ui`'s catalog | `branding-e50b`, `branding-f64a` | Doing: portal coverage meets the gate (100%: its branching wiring moved into the core) and the starter's `pnpm gate` passes; every `brand.logo` path is checked by the portal's `public-assets.test.ts`; the palette-id check is open |
+| T-2 | The create-next-app leftovers: the apps' `tsconfig.json` extend `@jairus/tooling/tsconfig.base.json` (the favicons are gone) | | Done: both apps' `tsconfig.json` extend `@jairus/tooling/tsconfig.base.json` (strict, `noUncheckedIndexedAccess`), adding only the dom libs, JSX, the next plugin and the alias |
+| T-3 | Tests: portal branch coverage back to the 90% gate; every `brand.logo` path exists; branding's palette ids equal `@jairus/ui`'s catalog | `branding-e50b`, `branding-f64a` | Done: portal and admin coverage meet the gate (100%); both apps test every `brand.logo` path (`public-assets.test.ts`); `@jairus/ui`'s `themes --check` fails when `PALETTE_IDS` differ from its palettes |
 | T-4 | Deploy workflows: a Neon branch per preview, migrate then deploy then the post-deploy migration step, environment values per target | | Open |
 | T-5 | The smoke harness: the real apps on a throwaway Neon branch, its browser suite and CI workflow | `guards-7dda`, `email-resend-fe71`, `rate-limit-memory-9a47` | Open |
+| T-6 | The screens' gaps the core can close: a member's own password change (`AuthPort.changePassword` and `ChangePasswordForm` exist; the use case, wiring and action do not), search and filters on the members and subscribers lists, a member's suspension state on the subscriber page, staff name changes, the command menu (a Command component in `@jairus/ui`) | `ui-102a` | Done: `makeChangeOwnPassword` (audited) and the `changePassword` action in both apps; members search (`?q=`) and subscribers search and filters (`?q=`, `?tier=`, `?status=`) in the queries; each member's suspension on the subscriber page; staff name changes; `CommandMenu` in `@jairus/ui`, in both shells |
+| T-7 | Production hardening of the apps: the security headers in the admin app too (from a package both apps may import), a Content-Security-Policy in both, `global-error.tsx` and `manifest.ts` in both, email verification for the first admin | `portal-bce1` | Done: `securityHeaders` with a Content-Security-Policy from `@jairus/guards` in both apps; `global-error.tsx` and `manifest.ts` in both; the console's `/verify-email` screen, where sign-in sends an unverified address; `/verify-email` and the manifest are core public paths. Hash-based SRI stays `portal-bce1` |
+| T-8 | The starter's `.github/workflows/` match the release-branch workflows (the active copies call `gate:dev` and `design-review`, which are gone) | | Done: `.github/workflows/` hold the release-branch `ci`, `db` and `security` workflows; the disabled copies are gone |
+| T-9 | Development guidelines for products: core or product (a domain feature is always a plugin; a core gap is an extension request), stated in the starter's `AGENTS.md` and README §12; jairus-plugin's `rules/starter-contract.md` also reads each folder's *Deferred* table | | Done: *Core or product* in the starter's `AGENTS.md` and README §12; `rules/starter-contract.md` makes every card apply it and read the *Deferred* tables |
+
+### C · Core SaaS capabilities (jairus-packages, then jairus-starter)
+
+What every product gets from the core, on top of what is built (sign-in, organizations, roles, invitations, billing, entitlements, audit, export and erasure, email, feature switches, jobs, rate limits, cache, observability, the admin console). After the live check: the starter's apps set up and walked on a Neon development branch (`pnpm env:setup`, `test:db`, every screen), so these build on a proven core. Each service capability is a port in the core (for the fakes the tests use), its Neon provider package, an env group, the runtime's wiring, a feature switch per plan, `@jairus/portal-pages` and `@jairus/admin-pages` behaviour, `@jairus/ui` components, plugin access through `@jairus/plugin-kit`, and the starter's screens; with the env group unset, the capability is off and its screens hidden. Order: C-0, the C-3 inbox (no new service), C-1, C-2, then C-3a (beta); each lands as a core release and the starter's screens.
+
+**What Neon provides** (its docs, checked 2026-12-08):
+
+| Service | Facts the design rests on |
+|---|---|
+| Regions | Object Storage, the AI Gateway and Realtime run only in `aws-us-east-1`, `aws-us-east-2`, `aws-eu-central-1` and `aws-ap-southeast-1`: a product's Neon project must be in one of them (the region is fixed when the project is created) |
+| Object Storage | S3 API, path-style and SigV4 only (`forcePathStyle: true`); presigned GET, PUT and browser form POST; buckets declared in `neon.ts` (`buckets`, private by default) come with a CORS rule allowing every origin, so the core replaces it with the app origins (`PutBucketCors`); objects up to 5 GiB in one request, 10 GiB multipart; 5 GB per project on the Free plan. Credentials are the AWS-standard `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, branch-scoped and valid for child branches; no tie to Neon Auth |
+| AI Gateway | `aiGateway: true` in `neon.ts`; `NEON_AI_GATEWAY_TOKEN` and `NEON_AI_GATEWAY_BASE_URL` (the bare branch host), read by `@neon/ai-sdk-provider` with no configuration; streaming, tool calls, structured output, embeddings (`neon.embeddingModel`) and image generation (streamed, through the image tool); the live model list at `/v1/models` (`enabled` per model). Every model is refused (`403`, `paid_plan_required`) until the account has a card and prepaid credits. Neon meters only the account: per-organization metering is the core's |
+| Realtime | Beta, free during the beta. Needs **Postgres 18** (fixed when the project is created). Enabling it turns on logical replication for the **whole project, permanently**, restarting every compute on every branch, production included. Refuses any query reading a table with row-level security (`unsupported query: row security`; support aimed for general availability). The server seals a read-only query with `NEON_REALTIME_SECRET` (`@neon/realtime/server`, `drizzleAdapter`); a sealed query is a bearer token that expires after 60 seconds and is renewed through a Route Handler; the browser subscribes with `@neon/realtime/client` and `useLiveQuery` (`@neon/realtime-react`) on `NEON_REALTIME_URL`, passed from the server as a prop; `allowedOrigins` must list each app origin; delivery of every change is not guaranteed (results stay consistent) |
+| Setup | `neon deploy` applies `neon.ts` and writes the services' variables (`DATABASE_URL` as the owner, `NEON_AUTH_BASE_URL`, the storage, gateway and realtime variables) to `.env.local`; `neon env pull` does the same for an existing branch |
+
+| ID | Item | Refs | Status |
+|---|---|---|---|
+| C-0 | **Shared groundwork** for C-1 to C-3a: what every capability builds on, with nothing a product sees yet. Each capability brings the rest with its own rules: its tables, limits, switches, audit actions, plugin access (`ctx.files`, `ctx.ai`, `ctx.notify`), provider in `INFRA_PACKAGES`, row on the console's system screen, `neon.ts` declaration and `/verification` suite | | Done: `@jairus/domain`: `FileStorePort` (keys under `<org id>/`, signed upload and download links, `head`, `delete`, `list`), `ModelPort` (`generate`, `stream`, `generateObject`, `embed`; tools run with the requester's permissions; usage on every result) and `RealtimePort` (`grant` for a feed of `LIVE_FEEDS`), with the checks every provider runs first and `modelUnavailable()` (the `ai.unavailable` refusal). `@jairus/config`: the optional groups `storage` (switched on by `AWS_ENDPOINT_URL_S3` alone, since the AWS tools set the other three machine-wide), `ai` and `realtime`. `@jairus/app-runtime`: `APP_OPTIONAL_GROUPS` (storage in both apps; AI and live updates in the portal), and `registerApp` fails the boot on a half-set group. `@jairus/testing`: `fakeFileStore`, `fakeModel`, `fakeRealtime` and their conformance suites, which each provider will run |
+| C-1 | **File storage.** `@jairus/storage-neon` (the AWS S3 client with `forcePathStyle`, or the Files SDK's `neon` adapter) behind a `FileStorePort` (signed upload and download links, head, delete, list by prefix). Use cases: `requestUpload` (permission, type, size and the plan's storage limit, a pending `app.file` row, a signed upload link under `<org id>/`), `confirmUpload` (head the object, check it, mark it ready, count the bytes), `fileUrl` (permission, then a short signed link), `deleteFile`; an organization's logo and a member's avatar. A scheduled job deletes the objects of erased organizations and of uploads never confirmed (the cascade removes only rows). `env:setup` sets the bucket's CORS to the app origins. `@jairus/ui`: `FileUpload` and `FileList`, images in avatars, `BrandLockup` and `WorkspaceSwitcher`; the console shows storage used per subscriber | | Done: `@jairus/storage-neon` (the AWS S3 client, path-style, behind the circuit breaker) runs the file store suite; one private `files` bucket, keys `<org id>/<kind>/<file id>`. `app.file` rows (pending, then ready) under RLS; `requestUpload` checks the kind's writers, type, size and the plan's `storageMb`, `confirmUpload` heads the object and marks it ready (audited), links are short, a new logo replaces the old. Objects are erased before an organization's rows (account deletion and maintenance), and maintenance sweeps uploads pending over 24 hours. Plugins declare file kinds and get `ctx.files` for their own kinds. `storage:setup` (run by `env:setup`) sets the bucket's CORS to the two apps' origins. `@jairus/ui` `FileUpload`; the starter's settings upload and remove the logo and show storage used, the switcher shows the logo, the console shows storage per subscriber. Deferred: member avatars (`domain-a7c3`: a user's file has no organization prefix), and the live bucket proof (`storage-neon-78e2`: CORS and signed headers on a real Neon bucket) |
+| C-2 | **AI and chat.** `@jairus/ai-neon` (the AI SDK over `@neon/ai-sdk-provider`) behind a `ModelPort` (generate, stream, structured output, embed). A chat in the member space: `app.ai_conversation` and `app.ai_message`, private to each member; `sendMessage` checks the organization's monthly token quota, saves the message, streams the reply (a Route Handler), saves the answer and records the tokens the call reports in `UsageRepo`; list, rename and delete. Plugins contribute tools (`aiTools`: schema, handler, the permission it needs), run with the member's own permissions. One default model in the core, a product's own in `branding`; a model the branch reports as not enabled, or an account without credits, is a clear refusal, not an error page. `@jairus/ui`: the chat (messages, composer, streamed reply, stop, retry), with the AI SDK's React client and a sanitising Markdown renderer as its new dependencies; the console shows usage per subscriber. Conversations are erased with their organization and included in its export. To prove live: the token usage reported through the gateway | | Open |
+| C-3 | **Notifications** (optional per product). An inbox: `app.notification` under row-level security (the member's own), `notify()` inside the caller's transaction, subscribers turning core events into notifications (an invitation, a billing problem, a role change, `subscription.changed`), email copies through the outbox by the member's preferences (`app.notification_preference`), the unread count, mark read, mark all read, purge in maintenance. `@jairus/ui`: `NotificationBell`, `NotificationList`, the preferences form, a bell slot in `AppShell`. `@jairus/plugin-kit`: `notificationKinds` and `ctx.notify`; `@jairus/email-resend`: the notification email. With live delivery off, the inbox refreshes on navigation | | In progress. Done: `app.notification` (a member of the active organization's own, gone with the membership; the organization's system scope reads its members to notify them), `notify()` inside the caller's transaction, the inbox use cases (list, unread count, mark read, mark all read), the core kinds `tenancy.role-changed` (a role change, a new owner) and `billing.subscription-changed` (to the owners), written when a use case is built with `inbox: true`, and the purge in maintenance (90 days); always written, shown by a product that renders the bell (no switch: the product owns its UI); a notification is only ever marked read (a trigger); `tenancy.member-joined` to the owners and admins (a core subscriber to `invitation.accepted`, in the system scope, run before the plugins'); `@jairus/portal-pages`: the inbox screen (`load.notifications`), the bell's unread count on the workspace view, mark read and mark all read; `@jairus/ui`: `NotificationBell` (a link in `AppShell`'s `actions`, which needed no new slot) and `NotificationList`; `@jairus/plugin-kit`: a manifest's `notifications` (text and link per kind) and `repos.notify` in the plugin's own transaction (its own kinds only; plugin SQL may not touch the table), in place of `ctx.notify`; a plugin's link that leaves the portal is dropped. The starter shows it: the bell in its shell and an inbox page at `/notifications`. Open: the preferences and email copies (`app.notification_preference`, the `@jairus/email-resend` template) |
+| C-3a | **Live delivery** through `@jairus/realtime-neon` behind a `RealtimePort`. Realtime refuses tables under row-level security, so it reads `app.notification_delivery` (ids only: the notification, the member, a primary key), and the server seals "this member's deliveries" for the signed-in member alone; the browser then reads each notification through its own row-level security. `@jairus/portal-pages`: the sealing and renewal Route Handler (`Cache-Control: private, no-store`, refused for another user); the realtime URL passed to the shell as a prop, the secret never in the browser. Opt-in per product, because enabling Realtime restarts every compute of the project and permanently turns on logical replication, and needs Postgres 18; the beta's protocol may change. When Realtime supports row-level security, the delivery table goes and the inbox query is sealed directly | | Open |
+| C-4 | **Two-factor authentication**: authenticator apps (TOTP) and recovery codes for members and staff, required for staff, and optionally required by an organization for its members; through Neon Auth's two-factor support once confirmed, otherwise in the core over the auth port | | Open: after the basic core features (C-1, C-2, C-3a); Neon Auth lists MFA as "coming soon" (not available on Managed Auth), so it is built through Neon when it ships, otherwise in the core; not a launch requirement |
+| C-5 | **Account and list basics** missing from the screens (T-1): a member's own password change, search and filters on the members and subscribers lists, a member's suspension state on the subscriber page, staff name changes, the command menu | `ui-102a` | Done: built as T-6 |
 
 ### P4 · Release and live services
 
@@ -370,8 +416,10 @@ The showcase previews `@jairus/ui` and holds the Portal and Admin mock-ups, with
 
 | Item | Status |
 |---|---|
-| Commit and push the current state of each repository, then set up remotes and CI secrets | Open |
+| Each repository on its remote, with the secret-scan hooks installed | Done |
+| CI secrets (the registry, Neon) and Actions turned on (P4-1, P4-4) | Open |
 | Rotate the Resend API key that once sat in an uncommitted `.env.example` | Open |
+| Dependency advisories: none critical or high (`pnpm.overrides` for `better-auth`, `zod`, `@better-fetch/fetch`, `happy-dom`; `@sentry/node` 11.25.0). Drop the overrides once `@neondatabase/auth` requires fixed versions; one low advisory left in lint tooling (`minimatch` via `typescript-eslint`) | Doing |
 
 ### `jairus-plugin`
 
@@ -388,4 +436,6 @@ The showcase previews `@jairus/ui` and holds the Portal and Admin mock-ups, with
 |---|---|---|
 | `portal-c20f` | `apps/api-ingress`: provider webhooks and the outbox drain move out of the portal, with their lint profile | Webhook or drain load affects the portal |
 | `auth-neon-deb8` | Cancellation of Neon server calls, once the SDK forwards the abort signal | Each SDK upgrade |
-| `admin-04ba` | `pnpm audit`: a high advisory in a lint-time dependency (`braces`), with no patch yet | Re-check regularly |
+| | Enterprise sign-in: SAML or OIDC single sign-on per organization, and SCIM provisioning | A customer asks for it |
+| | A public API: organization API keys with scopes, and outgoing webhooks signed per endpoint | A product exposes an API |
+| | Translations of the core's screens and emails | A product sells outside English |

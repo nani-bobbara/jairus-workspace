@@ -30,8 +30,8 @@ for repo in $REPOS_LIST; do
   # Get branch name
   branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
 
-  # Check for uncommitted changes
-  if git diff-index --quiet HEAD -- 2>/dev/null; then
+  # Check for uncommitted changes, untracked files included
+  if [[ -z "$(git status --porcelain 2>/dev/null)" ]]; then
     changes="✅ clean"
     is_clean=1
   else
@@ -41,14 +41,17 @@ for repo in $REPOS_LIST; do
 
   # Check ahead/behind (only if tracking a remote branch)
   if git rev-parse --abbrev-ref HEAD@'{u}' >/dev/null 2>&1; then
-    local=$(git rev-list --count HEAD 2>/dev/null || echo 0)
-    remote=$(git rev-list --count HEAD@'{u}' 2>/dev/null || echo 0)
-    behind=$((remote - local))
+    # commits on each side since the branches split, so a diverged branch shows both
+    counts=$(git rev-list --left-right --count HEAD...HEAD@'{u}' 2>/dev/null || echo "0 0")
+    ahead=${counts%%[[:space:]]*}
+    behind=${counts##*[[:space:]]}
 
-    if [[ $behind -gt 0 ]]; then
+    if [[ $ahead -gt 0 && $behind -gt 0 ]]; then
+      status="⇅ diverged: $ahead ahead, $behind behind"
+    elif [[ $behind -gt 0 ]]; then
       status="↓ $behind behind"
-    elif [[ $behind -lt 0 ]]; then
-      status="↑ $((-behind)) ahead"
+    elif [[ $ahead -gt 0 ]]; then
+      status="↑ $ahead ahead"
     else
       status="✓ in sync"
     fi
