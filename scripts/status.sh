@@ -19,6 +19,12 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 
 for repo in $REPOS_LIST; do
+  if [[ ! -e "$repo" ]]; then
+    # bootstrap.sh skips the private core repos for anyone without access: not an error.
+    echo "⏭️  $repo: not cloned (./scripts/bootstrap.sh; jairus-packages and jairus-sandbox need access)"
+    echo ""
+    continue
+  fi
   if [[ ! -d "$repo/.git" ]]; then
     echo "❌ $repo: Not a git repo"
     echo ""
