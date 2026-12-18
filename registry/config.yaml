@@ -1,6 +1,6 @@
-# Local private registry for @jairus/* during development: Verdaccio on 127.0.0.1:4873. Releases use a
-# hosted private registry; only the `@jairus:registry` URL changes for products. Started by
-# scripts/registry.sh; storage is local and gitignored.
+# The OFFLINE FALLBACK registry for @hey-jairus/*: Verdaccio on 127.0.0.1:4873. The core's one registry is
+# GitHub Packages; this serves development without network or token, selected with
+# JAIRUS_REGISTRY_URL=http://127.0.0.1:4873/. Started by scripts/registry.sh; storage is local and gitignored.
 storage: ./storage
 auth:
   htpasswd:
@@ -11,7 +11,7 @@ uplinks:
     url: https://registry.npmjs.org/
 packages:
   # The platform core: served and published locally only, never proxied to npmjs.
-  "@jairus/*":
+  "@hey-jairus/*":
     access: $all
     publish: $all
     unpublish: $all
